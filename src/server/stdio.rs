@@ -85,12 +85,13 @@ where
     // construction; a bad config surfaces as a startup failure here rather
     // than as a silent server that fails the first `tools/list` request.
     let server = BrontesServer::new(cli, cfg)?;
-    let running = server.serve_with_ct(transport, cancel).await?;
 
     // `waiting` returns the quit reason; a join error from the underlying
     // task represents a panic-in-task, not an I/O failure — surface it as
     // [`crate::Error::Panic`] so the category matches the cause.
-    running
+    server
+        .serve_with_ct(transport, cancel)
+        .await?
         .waiting()
         .await
         .map_err(|e| crate::Error::Panic(format!("MCP stdio service join: {e}")))?;

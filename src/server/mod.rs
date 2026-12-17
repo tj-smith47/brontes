@@ -28,7 +28,7 @@ use rmcp::model::{
     ContentBlock, CreateTaskResult, DiscoverResult, GetTaskParams, GetTaskResult, Implementation,
     InitializeResult, InputRequest, InputRequiredResult, InputResponses, JsonObject,
     ListToolsResult, PaginatedRequestParams, ProtocolVersion, RequestMetaObject,
-    ServerCapabilities, ServerInfo, Tool, UpdateTaskParams,
+    ServerCapabilities, ServerConfig, Tool, UpdateTaskParams,
 };
 use rmcp::service::{RequestContext, RoleServer};
 use rmcp::task_manager::{TaskContext, TaskExit, TaskManager, TaskOptions};
@@ -119,7 +119,7 @@ impl BrontesServer {
         })
     }
 
-    /// Build the [`ServerInfo`] (a.k.a. [`InitializeResult`]) reported on
+    /// Build the [`ServerConfig`] (a.k.a. [`InitializeResult`]) reported on
     /// MCP handshake.
     ///
     /// `Config.implementation` overrides the default identity (which derives
@@ -127,7 +127,7 @@ impl BrontesServer {
     /// brontes crate). Capability negotiation advertises `tools`, plus the
     /// `tasks` extension when some command is detached — brontes does not
     /// expose prompts, resources, or completions.
-    fn build_server_info(&self) -> ServerInfo {
+    fn build_server_info(&self) -> ServerConfig {
         let mut builder = ServerCapabilities::builder().enable_tools();
         if self.cfg.tasks_enabled() {
             builder = builder.enable_tasks();
@@ -165,7 +165,7 @@ impl BrontesServer {
 }
 
 impl ServerHandler for BrontesServer {
-    fn get_info(&self) -> ServerInfo {
+    fn get_info(&self) -> ServerConfig {
         self.build_server_info()
     }
 

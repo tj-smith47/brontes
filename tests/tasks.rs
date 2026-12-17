@@ -28,7 +28,7 @@ use clap::Command;
 use rmcp::ServiceExt;
 use rmcp::model::{
     CallToolRequestParams, CallToolResponse, CallToolResult, CancelTaskParams, ClientCapabilities,
-    ClientInfo, ElicitRequestParams, ElicitationSchema, GetTaskParams, Implementation,
+    ClientConfig, ElicitRequestParams, ElicitationSchema, GetTaskParams, Implementation,
     InputRequest, InputRequests, InputRequiredResult, InputResponses, ProtocolVersion, TaskPayload,
     TaskStatus, UpdateTaskParams,
 };
@@ -71,8 +71,8 @@ fn fixture_cli() -> Command {
 struct TasksClient;
 
 impl rmcp::handler::client::ClientHandler for TasksClient {
-    fn get_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn get_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::builder()
                 .enable_tasks()
                 .enable_elicitation()
@@ -90,8 +90,8 @@ impl rmcp::handler::client::ClientHandler for TasksClient {
 struct PlainClient;
 
 impl rmcp::handler::client::ClientHandler for PlainClient {
-    fn get_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn get_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::builder().enable_elicitation().build(),
             Implementation::new("plain-test-client", "0.0.1"),
         )

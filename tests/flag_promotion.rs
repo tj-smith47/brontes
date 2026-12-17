@@ -253,8 +253,8 @@ fn a_number_flag_fails_at_startup() {
 struct NoopClient;
 
 impl rmcp::handler::client::ClientHandler for NoopClient {
-    fn get_info(&self) -> rmcp::model::ClientInfo {
-        rmcp::model::ClientInfo::default()
+    fn get_info(&self) -> rmcp::model::ClientConfig {
+        rmcp::model::ClientConfig::default()
     }
 }
 

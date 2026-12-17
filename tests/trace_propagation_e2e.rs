@@ -20,7 +20,7 @@ use brontes::Config;
 use clap::Command;
 use rmcp::ServiceExt;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResult, ClientCapabilities, ClientInfo, Implementation,
+    CallToolRequestParams, CallToolResult, ClientCapabilities, ClientConfig, Implementation,
     ProtocolVersion, RequestMetaObject,
 };
 use rmcp::service::RoleClient;
@@ -73,8 +73,8 @@ fn fixture_cli() -> Command {
 struct TracingClient;
 
 impl rmcp::handler::client::ClientHandler for TracingClient {
-    fn get_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn get_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::default(),
             Implementation::new("trace-e2e-client", "0.0.1"),
         )

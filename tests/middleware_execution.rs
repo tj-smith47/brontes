@@ -9,6 +9,10 @@
 //! down), and that middleware-driven timeouts return promptly without
 //! waiting on the inner exec.
 
+// `RunningService::waiting` and `cancel` take the service by value, so the
+// early `drop` this lint asks for would not compile.
+#![allow(clippy::significant_drop_tightening)]
+
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -34,8 +38,8 @@ use brontes::{BoxedNext, Middleware, MiddlewareCtx, Selector, ToolOutput};
 struct NoopClient;
 
 impl rmcp::handler::client::ClientHandler for NoopClient {
-    fn get_info(&self) -> rmcp::model::ClientInfo {
-        rmcp::model::ClientInfo::default()
+    fn get_info(&self) -> rmcp::model::ClientConfig {
+        rmcp::model::ClientConfig::default()
     }
 }
 

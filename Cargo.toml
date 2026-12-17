@@ -39,7 +39,12 @@ path = "src/lib.rs"
 
 [dependencies]
 clap = { version = "4.5", features = ["string", "wrap_help"] }
-rmcp = { version = "3.0", features = [
+# rmcp's defaults without `chrono`: that crate is unmaintained
+# (RUSTSEC-2026-0543), and only resource timestamp helpers brontes does not use
+# need it.
+rmcp = { version = "3.12", default-features = false, features = [
+    "base64",
+    "macros",
     "server",
     "transport-io",
     "transport-streamable-http-server",
@@ -95,7 +100,9 @@ request-state = ["rmcp/request-state"]
 [dev-dependencies]
 pretty_assertions = "1"
 tokio = { version = "1", features = ["full"] }
-rmcp = { version = "3.0", features = [
+rmcp = { version = "3.12", default-features = false, features = [
+    "base64",
+    "macros",
     "server",
     "client",
     "transport-io",

@@ -10,6 +10,10 @@
 //! the `Error::Panic` mapping on join-error — runs against actual
 //! traffic from a real client peer.
 
+// `RunningService::waiting` and `cancel` take the service by value, so the
+// early `drop` this lint asks for would not compile.
+#![allow(clippy::significant_drop_tightening)]
+
 use clap::Command;
 use rmcp::ServiceExt;
 use tokio::io::duplex;
@@ -21,8 +25,8 @@ use brontes::__test_internal::serve_stdio_with;
 struct NoopClient;
 
 impl rmcp::handler::client::ClientHandler for NoopClient {
-    fn get_info(&self) -> rmcp::model::ClientInfo {
-        rmcp::model::ClientInfo::default()
+    fn get_info(&self) -> rmcp::model::ClientConfig {
+        rmcp::model::ClientConfig::default()
     }
 }
 

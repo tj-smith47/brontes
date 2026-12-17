@@ -145,8 +145,8 @@ fn a_false_boolean_and_a_zero_count_both_vanish() {
 struct NoopClient;
 
 impl rmcp::handler::client::ClientHandler for NoopClient {
-    fn get_info(&self) -> rmcp::model::ClientInfo {
-        rmcp::model::ClientInfo::default()
+    fn get_info(&self) -> rmcp::model::ClientConfig {
+        rmcp::model::ClientConfig::default()
     }
 }
 

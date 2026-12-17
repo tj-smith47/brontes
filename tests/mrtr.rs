@@ -18,7 +18,7 @@ use std::sync::Mutex;
 use clap::Command;
 use rmcp::ServiceExt;
 use rmcp::model::{
-    CallToolRequestParams, ClientCapabilities, ClientInfo, ElicitRequestParams, ElicitResult,
+    CallToolRequestParams, ClientCapabilities, ClientConfig, ElicitRequestParams, ElicitResult,
     ElicitationAction, ElicitationSchema, Implementation, InputRequest, InputRequests,
     InputRequiredResult, ProtocolVersion,
 };
@@ -62,8 +62,8 @@ struct ElicitingClient {
 }
 
 impl rmcp::handler::client::ClientHandler for ElicitingClient {
-    fn get_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn get_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::builder().enable_elicitation().build(),
             Implementation::new("mrtr-test-client", "0.0.1"),
         )
@@ -93,8 +93,8 @@ impl rmcp::handler::client::ClientHandler for ElicitingClient {
 struct LegacyClient;
 
 impl rmcp::handler::client::ClientHandler for LegacyClient {
-    fn get_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn get_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::builder().enable_elicitation().build(),
             Implementation::new("legacy-test-client", "0.0.1"),
         )
@@ -108,8 +108,8 @@ impl rmcp::handler::client::ClientHandler for LegacyClient {
 struct NoElicitationClient;
 
 impl rmcp::handler::client::ClientHandler for NoElicitationClient {
-    fn get_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn get_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::default(),
             Implementation::new("plain-test-client", "0.0.1"),
         )

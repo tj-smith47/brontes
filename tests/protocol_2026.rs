@@ -17,7 +17,9 @@ use std::time::Duration;
 use brontes::{CacheScope, Config};
 use clap::Command;
 use rmcp::ServiceExt;
-use rmcp::model::{ClientCapabilities, Implementation, ProtocolVersion, RequestMetaObject};
+use rmcp::model::{
+    ClientCapabilities, Implementation, PaginatedRequestParams, ProtocolVersion, RequestMetaObject,
+};
 use tokio::io::duplex;
 use tokio_util::sync::CancellationToken;
 
@@ -27,8 +29,8 @@ use brontes::__test_internal::BrontesServer;
 struct NoopClient;
 
 impl rmcp::handler::client::ClientHandler for NoopClient {
-    fn get_info(&self) -> rmcp::model::ClientInfo {
-        rmcp::model::ClientInfo::default()
+    fn get_info(&self) -> rmcp::model::ClientConfig {
+        rmcp::model::ClientConfig::default()
     }
 }
 
@@ -98,6 +100,13 @@ fn client_meta_2026() -> RequestMetaObject {
     meta
 }
 
+/// `tools/list` params as a 2026-07-28 client sends them.
+fn list_params_2026() -> PaginatedRequestParams {
+    let mut params = PaginatedRequestParams::default();
+    params.meta = Some(client_meta_2026());
+    params
+}
+
 #[tokio::test]
 async fn discover_advertises_2026_07_28_with_brontes_identity_and_capabilities() {
     let (client, cancel, server_task) = connect(Config::default()).await;
@@ -155,7 +164,11 @@ async fn discover_carries_cache_hints_rather_than_rmcps_zero_ttl_default() {
 async fn tools_list_carries_the_default_cache_hints() {
     let (client, cancel, server_task) = connect(Config::default()).await;
 
-    let list = client.peer().list_tools(None).await.expect("tools/list");
+    let list = client
+        .peer()
+        .list_tools(Some(list_params_2026()))
+        .await
+        .expect("tools/list");
 
     assert_eq!(
         list.ttl_ms,
@@ -174,7 +187,11 @@ async fn tools_list_cache_hints_follow_config_overrides() {
         .cache_scope(CacheScope::Private);
     let (client, cancel, server_task) = connect(cfg).await;
 
-    let list = client.peer().list_tools(None).await.expect("tools/list");
+    let list = client
+        .peer()
+        .list_tools(Some(list_params_2026()))
+        .await
+        .expect("tools/list");
     assert_eq!(list.ttl_ms, Some(7_000));
     assert_eq!(list.cache_scope, Some(CacheScope::Private));
 
@@ -195,11 +212,29 @@ async fn zero_ttl_reaches_the_wire_as_do_not_cache() {
     let cfg = Config::default().cache_ttl(Duration::ZERO);
     let (client, cancel, server_task) = connect(cfg).await;
 
-    let list = client.peer().list_tools(None).await.expect("tools/list");
+    let list = client
+        .peer()
+        .list_tools(Some(list_params_2026()))
+        .await
+        .expect("tools/list");
     assert_eq!(
         list.ttl_ms,
         Some(0),
         "ttlMs of 0 must be sent explicitly, not omitted"
+    );
+
+    shutdown(client, cancel, server_task).await;
+}
+
+#[tokio::test]
+async fn a_client_older_than_2026_07_28_is_sent_no_cache_hints() {
+    let (client, cancel, server_task) = connect(Config::default()).await;
+
+    let list = client.peer().list_tools(None).await.expect("tools/list");
+    assert_eq!(
+        (list.ttl_ms, list.cache_scope),
+        (None, None),
+        "older revisions define neither ttlMs nor cacheScope"
     );
 
     shutdown(client, cancel, server_task).await;

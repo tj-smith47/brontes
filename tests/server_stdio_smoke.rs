@@ -12,6 +12,10 @@
 //! covered by the unit tests in `src/exec.rs`; this file proves the
 //! protocol wire-up against the actual `BrontesServer`.
 
+// `RunningService::waiting` and `cancel` take the service by value, so the
+// early `drop` this lint asks for would not compile.
+#![allow(clippy::significant_drop_tightening)]
+
 use clap::Command;
 use rmcp::ServiceExt;
 use rmcp::model::CallToolRequestParams;
@@ -29,8 +33,8 @@ use brontes::__test_internal::BrontesServer;
 struct NoopClient;
 
 impl rmcp::handler::client::ClientHandler for NoopClient {
-    fn get_info(&self) -> rmcp::model::ClientInfo {
-        rmcp::model::ClientInfo::default()
+    fn get_info(&self) -> rmcp::model::ClientConfig {
+        rmcp::model::ClientConfig::default()
     }
 }
 

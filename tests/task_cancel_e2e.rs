@@ -23,7 +23,7 @@ use brontes::{Config, TaskMode};
 use clap::{Arg, Command};
 use rmcp::ServiceExt;
 use rmcp::model::{
-    CallToolRequestParams, CallToolResponse, CancelTaskParams, ClientCapabilities, ClientInfo,
+    CallToolRequestParams, CallToolResponse, CancelTaskParams, ClientCapabilities, ClientConfig,
     GetTaskParams, Implementation, ProtocolVersion, TaskStatus,
 };
 use rmcp::service::{RoleClient, RunningService};
@@ -121,8 +121,8 @@ fn fixture_cli() -> Command {
 struct TasksClient;
 
 impl rmcp::handler::client::ClientHandler for TasksClient {
-    fn get_info(&self) -> ClientInfo {
-        ClientInfo::new(
+    fn get_info(&self) -> ClientConfig {
+        ClientConfig::new(
             ClientCapabilities::builder().enable_tasks().build(),
             Implementation::new("task-cancel-e2e-client", "0.0.1"),
         )
