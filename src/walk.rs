@@ -83,11 +83,7 @@ pub fn should_filter(cmd: &Command, path: &str, cfg: &Config) -> bool {
     // path that traverses through a `command_name`, `help`, or `completion`
     // node — without false positives on similarly-named roots.
     let needles = [command_name, "help", "completion"];
-    if path.split(' ').any(|segment| needles.contains(&segment)) {
-        return true;
-    }
-
-    false
+    path.split(' ').any(|segment| needles.contains(&segment))
 }
 
 /// A group-only command requires a subcommand AND defines no LOCAL
