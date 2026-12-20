@@ -4,6 +4,20 @@ All notable changes to this project are documented here. Format adapted from [Ke
 
 ## [Unreleased]
 
+## [0.7.4] - 2026-12-20
+
+### Bug Fixes
+
+* 9320881a39a4 reword --all and --workspace help, error messages and API docs in plain English ([@tj-smith47](https://github.com/tj-smith47))
+* 9a6b47482aab update quinn-proto to 0.11.19 for RUSTSEC-2026-0338 through 0342 ([@tj-smith47](https://github.com/tj-smith47))
+* 9aff7dde3ea0 update rmcp, rustls and serde_json past their open advisories, and drop the unmaintained chrono ([@tj-smith47](https://github.com/tj-smith47))
+* b3f4a07740ef update webpki-roots to 1.0.10, which drops the compromised emSign ECC Root CA G3 ([@tj-smith47](https://github.com/tj-smith47))
+
+---
+### Refactors
+
+* 8d9dc899bfbf the command filter returns its segment match directly, which clippy 1.100 requires ([@tj-smith47](https://github.com/tj-smith47))
+
 ## [0.7.3] - 2026-09-15
 
 ### Bug Fixes
@@ -162,7 +176,8 @@ Initial release. brontes transforms `clap` CLIs into [MCP](https://modelcontextp
 
 - MSRV is 1.94.
 
-[Unreleased]: https://github.com/tj-smith47/brontes/compare/v0.7.2...HEAD
+[Unreleased]: https://github.com/tj-smith47/brontes/compare/v0.7.4...HEAD
+[0.7.4]: https://github.com/tj-smith47/brontes/compare/v0.7.2...v0.7.4
 [0.7.3]: https://github.com/tj-smith47/brontes/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/tj-smith47/brontes/compare/v0.7.1...v0.7.2
 [0.7.1]: https://github.com/tj-smith47/brontes/compare/v0.7.0...v0.7.1
