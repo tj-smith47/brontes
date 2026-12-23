@@ -37,6 +37,9 @@ pub enum FlagRender {
 pub struct FlagSpec {
     /// How to turn this flag's JSON value into argv tokens.
     pub render: FlagRender,
+    /// The argv token clap accepts for this flag: `--long`, or `-s` for a flag
+    /// that has only a short form.
+    pub token: String,
 }
 
 /// The per-tool flag information: the JSON Schema clients see, plus the execution
@@ -49,6 +52,41 @@ pub struct FlagsSchema {
     pub required: Vec<String>,
     /// Execution metadata keyed by flag name, ordered for determinism.
     pub specs: BTreeMap<String, FlagSpec>,
+}
+
+/// The name a flag goes by in a tool's input schema: the spelling `--help`
+/// shows, without the dashes.
+///
+/// That is the long name, or the short letter for a flag that has only a
+/// short form. A derive field `state_dir` has the clap id `state_dir` and the
+/// long name `state-dir`; the schema key is `state-dir`, the one spelling the
+/// CLI accepts. An arg with neither (a positional) falls back to its id.
+#[must_use]
+pub fn flag_name(arg: &Arg) -> String {
+    match (arg.get_long(), arg.get_short()) {
+        (Some(long), _) => long.to_owned(),
+        (None, Some(short)) => short.to_string(),
+        (None, None) => arg.get_id().as_str().to_owned(),
+    }
+}
+
+/// Whether `name` refers to `arg`, by its schema name ([`flag_name`]) or by
+/// its clap id.
+///
+/// Everything a developer writes to point at a flag — `Config` keys, the
+/// `allow_flags` / `exclude_flags` selectors — goes through this, so both
+/// spellings keep working. A tool call is stricter: it must use the schema name.
+#[must_use]
+pub fn names_flag(arg: &Arg, name: &str) -> bool {
+    arg.get_id().as_str() == name || flag_name(arg) == name
+}
+
+/// The argv token for `arg`: `--long`, or `-s` when it has only a short form.
+fn flag_token(arg: &Arg) -> String {
+    match (arg.get_long(), arg.get_short()) {
+        (None, Some(short)) => format!("-{short}"),
+        _ => format!("--{}", flag_name(arg)),
+    }
 }
 
 /// Classify how `arg` must be rendered into argv.
@@ -139,7 +177,20 @@ fn process_arg(arg: &Arg, cfg: &Config, cmd_path: &str, out: &mut FlagsSchema) {
         return;
     }
 
-    let name = arg.get_id().as_str().to_owned();
+    let name = flag_name(arg);
+
+    // A long name and another flag's short letter can spell the same key
+    // (`--c` and `-c`); clap allows it. The first one keeps the key, since a
+    // second insert would silently redirect calls to a different flag.
+    if out.specs.contains_key(&name) {
+        tracing::warn!(
+            target: "brontes::schema::flag",
+            flag = %name,
+            cmd_path,
+            "two flags share this schema name; the later one is not exposed"
+        );
+        return;
+    }
 
     // The render kind comes from the arg's action, so it holds even when the
     // advertised schema is overridden wholesale below.
@@ -147,6 +198,7 @@ fn process_arg(arg: &Arg, cfg: &Config, cmd_path: &str, out: &mut FlagsSchema) {
         name.clone(),
         FlagSpec {
             render: render_kind(arg),
+            token: flag_token(arg),
         },
     );
 
@@ -243,13 +295,10 @@ fn build_arg_schema(arg: &Arg, cfg: &Config, cmd_path: &str) -> Map<String, Valu
 /// 3. `value_parser` type id via [`known_type_classifications`].
 /// 4. Fallback to `String`, emitting a `tracing::debug!`.
 fn classify(arg: &Arg, cfg: &Config, cmd_path: &str) -> SchemaType {
-    let name = arg.get_id().as_str();
+    let name = flag_name(arg);
 
     // 1. Explicit override.
-    if let Some(&ty) = cfg
-        .flag_type_overrides
-        .get(&(cmd_path.to_owned(), name.to_owned()))
-    {
+    if let Some(&ty) = cfg.flag_type_overrides.get(&(cmd_path.to_owned(), name)) {
         return ty;
     }
 
@@ -271,7 +320,7 @@ fn classify(arg: &Arg, cfg: &Config, cmd_path: &str) -> SchemaType {
 /// element type using the same value-parser lookup used by [`classify`],
 /// but without the action-based shortcut.
 fn classify_array_item(arg: &Arg, cfg: &Config, cmd_path: &str) -> SchemaType {
-    let name = arg.get_id().as_str();
+    let name = flag_name(arg);
 
     // Explicit override takes precedence for the item type. If the override
     // was set to Array (i.e. it named the outer container, not the item), fall
@@ -279,9 +328,7 @@ fn classify_array_item(arg: &Arg, cfg: &Config, cmd_path: &str) -> SchemaType {
     // scalar SchemaType (Integer / Number / StringPath / etc.) for all
     // well-known parsers. The fallback for unknown parsers is
     // SchemaType::String, which serialises as `{"type": "string"}` items.
-    if let Some(&ty) = cfg
-        .flag_type_overrides
-        .get(&(cmd_path.to_owned(), name.to_owned()))
+    if let Some(&ty) = cfg.flag_type_overrides.get(&(cmd_path.to_owned(), name))
         && ty != SchemaType::Array
     {
         return ty;

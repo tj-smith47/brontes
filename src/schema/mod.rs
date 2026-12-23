@@ -20,7 +20,7 @@ pub mod flag;
 pub mod promote;
 pub mod types;
 
-pub use flag::{FlagRender, FlagSpec};
+pub use flag::{FlagRender, FlagSpec, flag_name, names_flag};
 pub use types::SchemaType;
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -9,6 +9,10 @@
 //! 2. `flags.additionalProperties: false` is enforced. Nothing in the MCP layer
 //!    validates tool-call arguments against the advertised input schema, so an
 //!    unknown flag would otherwise reach the CLI as an opaque clap usage error.
+//! 3. A flag is keyed by the spelling `--help` shows, and the argv uses that
+//!    spelling. A flag's clap id can differ from its long name (a derive field
+//!    `state_dir` against `--state-dir`); keying or forwarding by the id gives
+//!    the CLI a flag it refuses.
 //!
 //! The argv assertions run through `render_tool_argv`, which derives the render
 //! kinds from a real walk — the same path `mcp start` takes, minus the spawn.
@@ -244,4 +248,165 @@ async fn several_undeclared_flags_are_reported_together_and_sorted() {
     );
 
     shutdown(client, cancel, server_task).await;
+}
+
+// ---------------------------------------------------------------------------
+// Flag names: the schema key and the argv token both follow `--help`.
+// ---------------------------------------------------------------------------
+
+/// CLI whose every flag has a clap id that differs from what the user types,
+/// one per render kind, plus a short-only flag and an inherited global.
+fn renamed_cli() -> Command {
+    Command::new("namecli")
+        .arg(
+            Arg::new("max_jobs")
+                .long("max-jobs")
+                .value_parser(value_parser!(i64))
+                .global(true),
+        )
+        .subcommand(
+            Command::new("run")
+                .arg(Arg::new("state_dir").long("state-dir"))
+                .arg(Arg::new("modules").long("module").action(ArgAction::Append))
+                .arg(
+                    Arg::new("dry_run")
+                        .long("dry-run")
+                        .action(ArgAction::SetTrue),
+                )
+                .arg(
+                    Arg::new("log_verbosity")
+                        .long("log-verbosity")
+                        .short('v')
+                        .action(ArgAction::Count),
+                )
+                .arg(Arg::new("config").short('c')),
+        )
+}
+
+/// The `flags.properties` object of one generated tool.
+fn flag_properties(
+    cli: &Command,
+    cfg: &Config,
+    tool: &str,
+) -> serde_json::Map<String, serde_json::Value> {
+    let tools = brontes::generate_tools(cli, cfg).expect("generate tools");
+    let tool = tools
+        .iter()
+        .find(|t| t.name == tool)
+        .unwrap_or_else(|| panic!("no tool {tool}"));
+    tool.input_schema["properties"]["flags"]["properties"]
+        .as_object()
+        .expect("flags.properties is an object")
+        .clone()
+}
+
+#[test]
+fn every_declared_flag_is_one_the_cli_accepts() {
+    let cli = renamed_cli();
+    let properties = flag_properties(&cli, &Config::default(), "namecli_run");
+
+    let mut names: Vec<&str> = properties.keys().map(String::as_str).collect();
+    names.sort_unstable();
+    assert_eq!(
+        names,
+        [
+            "c",
+            "dry-run",
+            "log-verbosity",
+            "max-jobs",
+            "module",
+            "state-dir"
+        ],
+        "each key is the long name, or the short letter when there is no long"
+    );
+
+    // One value per declared flag, chosen from the type the schema advertises,
+    // so a flag added to the fixture is exercised without touching this test.
+    let supplied: serde_json::Map<String, serde_json::Value> = properties
+        .iter()
+        .map(|(name, schema)| {
+            let value = match schema["type"].as_str() {
+                Some("boolean") => serde_json::json!(true),
+                Some("integer") => serde_json::json!(2),
+                Some("array") => serde_json::json!(["a", "b"]),
+                _ => serde_json::json!("x"),
+            };
+            (name.clone(), value)
+        })
+        .collect();
+
+    let argv = render_tool_argv(
+        &cli,
+        &Config::default(),
+        "namecli_run",
+        &input_with(supplied),
+    )
+    .expect("render");
+
+    let matches = cli
+        .try_get_matches_from(std::iter::once("namecli".to_string()).chain(argv.clone()))
+        .unwrap_or_else(|e| panic!("clap refused the argv brontes built {argv:?}: {e}"));
+    let (_, run) = matches.subcommand().expect("the run subcommand");
+    assert_eq!(
+        run.get_one::<String>("state_dir").map(String::as_str),
+        Some("x")
+    );
+    assert_eq!(
+        run.get_one::<String>("config").map(String::as_str),
+        Some("x")
+    );
+    assert_eq!(run.get_one::<i64>("max_jobs"), Some(&2));
+    assert_eq!(run.get_count("log_verbosity"), 2);
+    assert!(run.get_flag("dry_run"));
+    assert_eq!(
+        run.get_many::<String>("modules")
+            .expect("modules")
+            .collect::<Vec<_>>(),
+        ["a", "b"]
+    );
+}
+
+#[test]
+fn config_and_selectors_take_the_long_name_or_the_clap_id() {
+    use brontes::selectors::exclude_flags;
+    use brontes::{SchemaType, Selector};
+
+    for spelling in ["state-dir", "state_dir"] {
+        let cfg =
+            Config::default().flag_type_override("namecli run", spelling, SchemaType::Integer);
+        let properties = flag_properties(&renamed_cli(), &cfg, "namecli_run");
+        assert_eq!(
+            properties["state-dir"]["type"], "integer",
+            "flag_type_override keyed by {spelling:?}"
+        );
+
+        let cfg = Config::default().flag_schema(
+            "namecli run",
+            spelling,
+            serde_json::json!({"type": "string", "minLength": 1}),
+        );
+        let properties = flag_properties(&renamed_cli(), &cfg, "namecli_run");
+        assert_eq!(
+            properties["state-dir"]["minLength"], 1,
+            "flag_schema keyed by {spelling:?}"
+        );
+
+        let cfg = Config::default().promote_flag("namecli run", spelling);
+        let tools = brontes::generate_tools(&renamed_cli(), &cfg).expect("generate tools");
+        let run = tools.iter().find(|t| t.name == "namecli_run").expect("run");
+        assert!(
+            run.input_schema["properties"]["state-dir"]["x-mcp-header"].is_string(),
+            "promote_flag keyed by {spelling:?} hoists the flag under its schema name"
+        );
+
+        let cfg = Config::default().selector(Selector {
+            local_flag: Some(exclude_flags([spelling])),
+            ..Selector::default()
+        });
+        let properties = flag_properties(&renamed_cli(), &cfg, "namecli_run");
+        assert!(
+            !properties.contains_key("state-dir"),
+            "exclude_flags([{spelling:?}]) must hide the flag"
+        );
+    }
 }

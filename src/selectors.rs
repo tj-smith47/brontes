@@ -304,7 +304,7 @@ where
 // FlagMatcher factories
 // ---------------------------------------------------------------------------
 
-/// Returns a [`FlagMatcher`] that accepts flags whose `get_id()` string is in
+/// Returns a [`FlagMatcher`] that accepts flags whose long name or clap id is in
 /// `names`.
 ///
 /// An empty `names` iterator produces a matcher that always returns `false`.
@@ -327,7 +327,7 @@ where
     let args: Vec<String> = names.into_iter().map(Into::into).collect();
     let owned = args.clone();
     let arc: FlagMatcher =
-        Arc::new(move |arg: &clap::Arg| owned.iter().any(|n| n == arg.get_id().as_str()));
+        Arc::new(move |arg: &clap::Arg| owned.iter().any(|n| crate::schema::names_flag(arg, n)));
     register(
         &arc,
         MatcherSpec {
@@ -338,7 +338,7 @@ where
     arc
 }
 
-/// Returns a [`FlagMatcher`] that accepts flags whose `get_id()` string is
+/// Returns a [`FlagMatcher`] that accepts flags whose long name or clap id is
 /// **not** in `names`.
 ///
 /// An empty `names` iterator produces a matcher that always returns `true`
@@ -362,7 +362,7 @@ where
     let args: Vec<String> = names.into_iter().map(Into::into).collect();
     let owned = args.clone();
     let arc: FlagMatcher =
-        Arc::new(move |arg: &clap::Arg| !owned.iter().any(|n| n == arg.get_id().as_str()));
+        Arc::new(move |arg: &clap::Arg| !owned.iter().any(|n| crate::schema::names_flag(arg, n)));
     register(
         &arc,
         MatcherSpec {

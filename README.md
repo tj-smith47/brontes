@@ -400,6 +400,16 @@ When both maps are empty the `env` key is omitted from the MCP wire payload enti
 
 ### Per-flag schema and type overrides
 
+A flag is named in a tool's input schema by the spelling `--help` shows, without the dashes: the long name, or the short letter for a flag that has no long name.
+
+| clap declaration | Schema key | argv brontes builds |
+|---|---|---|
+| `#[arg(long)] state_dir: PathBuf` | `state-dir` | `--state-dir <value>` |
+| `#[arg(long = "module")] modules: Vec<String>` | `module` | `--module <value>` (once per item) |
+| `#[arg(short)] config: String` | `c` | `-c <value>` |
+
+A tool call must use the schema key. `Config` methods that take a flag name (`flag_schema`, `flag_type_override`, `promote_flag`) and the `allow_flags` / `exclude_flags` selectors accept the schema key or the clap id (`state_dir`).
+
 `flag_schema` replaces the auto-derived JSON Schema for one flag wholesale (auto default/required/enum extraction is skipped). `flag_type_override` provides a coarse type hint for flags whose `value_parser` is opaque to brontes's type-ID introspection.
 
 ```rust

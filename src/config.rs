@@ -519,7 +519,9 @@ impl Config {
     ///
     /// `cmd_path` is the space-joined command path (the CLI's own name is
     /// optional) and `flag` is the
-    /// long flag name (without the leading `--`).  The provided `schema` value
+    /// long flag name (without the leading `--`), the spelling the tool's
+    /// input schema uses; the flag's clap id (a derive field name such as
+    /// `state_dir`) is accepted too.  The provided `schema` value
     /// is used as-is; auto default/required/enum extraction is skipped.
     ///
     /// One key does not belong here: SEP-2243's `x-mcp-header` is honored only
@@ -554,7 +556,7 @@ impl Config {
     ///
     /// Use this when a flag uses a custom `value_parser` function whose return
     /// type is opaque to brontes.  `cmd_path` is the space-joined command
-    /// path; `flag` is the long flag name without `--`.
+    /// path; `flag` is the long flag name without `--`, or the flag's clap id.
     ///
     /// ```rust
     /// use brontes::{Config, SchemaType};

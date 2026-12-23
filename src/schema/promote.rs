@@ -183,6 +183,7 @@ mod tests {
             name.to_owned(),
             FlagSpec {
                 render: FlagRender::Value,
+                token: format!("--{name}"),
             },
         );
         out

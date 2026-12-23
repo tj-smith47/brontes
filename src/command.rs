@@ -157,7 +157,7 @@ pub fn generate_tools_with_middleware(root: &Command, cfg: &Config) -> Result<Ve
     let resolved = crate::walk::walk(&built);
 
     // 2. Resolve selection paths against the root name, then validate.
-    let cfg = &normalize_command_paths(cfg, built.get_name());
+    let cfg = &canonical_flag_names(normalize_command_paths(cfg, built.get_name()), &resolved);
     validate_paths(&resolved, cfg)?;
 
     // 3. Compute the effective prefix: `tool_name_prefix` override when non-empty,
@@ -465,6 +465,56 @@ pub fn normalize_command_paths<'a>(cfg: &'a Config, root: &str) -> Cow<'a, Confi
     Cow::Owned(out)
 }
 
+/// Rewrite every `(command_path, flag)` key in `cfg` to the flag's schema name.
+///
+/// A flag may be named in [`Config`] by its long name or by its clap id (a
+/// derive field `state_dir` against the long `state-dir`). The schema is keyed
+/// by [`crate::schema::flag_name`] alone, so settling the spelling here lets
+/// every later lookup use one key. A name that matches no flag is left as
+/// written for path validation to report.
+///
+/// Borrows unchanged when no key needs rewriting.
+fn canonical_flag_names<'a>(
+    cfg: Cow<'a, Config>,
+    resolved: &[crate::walk::ResolvedCmd<'_>],
+) -> Cow<'a, Config> {
+    use crate::schema::flag_name;
+
+    let canonical = |key: &(String, String)| {
+        let (path, flag) = key;
+        let name = resolved
+            .iter()
+            .find(|r| r.path == *path)
+            .and_then(|r| {
+                // An exact schema name wins over another flag's id.
+                r.cmd
+                    .get_arguments()
+                    .find(|a| flag_name(a) == *flag)
+                    .or_else(|| r.cmd.get_arguments().find(|a| a.get_id().as_str() == flag))
+            })
+            .map_or_else(|| flag.clone(), flag_name);
+        (path.clone(), name)
+    };
+
+    let renamed = |key: &(String, String)| canonical(key) != *key;
+    let untouched = !cfg.flag_schemas.keys().any(renamed)
+        && !cfg.flag_type_overrides.keys().any(renamed)
+        && !cfg.promoted_flags.keys().any(renamed);
+    if untouched {
+        return cfg;
+    }
+
+    let mut out = cfg.into_owned();
+    out.flag_schemas = rekey(&out.flag_schemas, canonical);
+    out.flag_type_overrides = rekey(&out.flag_type_overrides, canonical);
+    out.promoted_flags = out
+        .promoted_flags
+        .iter()
+        .map(|(k, v)| (canonical(k), v.clone()))
+        .collect();
+    Cow::Owned(out)
+}
+
 /// Rebuild a map with every key rewritten by `resolve`.
 fn rekey<K, V, S>(map: &HashMap<K, V, S>, resolve: impl Fn(&K) -> K) -> HashMap<K, V, S>
 where
@@ -701,7 +751,10 @@ fn validate_flag_path(
     }
     // Verify the flag exists on that command.
     if let Some(r) = resolved.iter().find(|r| r.path == path) {
-        let has_flag = r.cmd.get_arguments().any(|a| a.get_id().as_str() == flag);
+        let has_flag = r
+            .cmd
+            .get_arguments()
+            .any(|a| crate::schema::names_flag(a, flag));
         if !has_flag {
             return Err(crate::Error::Config(format!(
                 "Config.{config_field} references unknown flag {flag:?} on command {path:?}"

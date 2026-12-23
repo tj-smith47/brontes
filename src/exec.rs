@@ -107,10 +107,10 @@ pub fn build_command_args(
     let mut args: Vec<String> = tool_name.split('_').skip(1).map(str::to_string).collect();
 
     for (name, value) in &input.flags {
-        let render = flag_specs
-            .get(name)
-            .map_or(FlagRender::Value, |spec| spec.render);
-        append_flag(&mut args, name, value, render, tool_name);
+        let spec = flag_specs.get(name);
+        let render = spec.map_or(FlagRender::Value, |spec| spec.render);
+        let token = spec.map_or_else(|| format!("--{name}"), |spec| spec.token.clone());
+        append_flag(&mut args, name, &token, value, render, tool_name);
     }
 
     for a in &input.args {
@@ -121,11 +121,13 @@ pub fn build_command_args(
 }
 
 /// Translate one `(flag_name, JSON value)` pair into the argv tokens it
-/// produces. Mirrors ophis `parseFlagArgValue` semantics with the divergences
+/// produces. `token` is the form clap accepts (`--state-dir`, `-c`); `name` is
+/// the schema key and appears only in log events. Mirrors ophis `parseFlagArgValue` semantics with the divergences
 /// noted on the individual helpers below.
 fn append_flag(
     out: &mut Vec<String>,
     name: &str,
+    token: &str,
     value: &Value,
     render: FlagRender,
     tool_name: &str,
@@ -136,14 +138,14 @@ fn append_flag(
     }
 
     if render == FlagRender::Count {
-        append_count_flag(out, name, value, tool_name);
+        append_count_flag(out, name, token, value, tool_name);
         return;
     }
 
     match value {
         Value::Array(items) => {
             for item in items {
-                append_scalar_flag(out, name, item, tool_name);
+                append_scalar_flag(out, name, token, item, tool_name);
             }
         }
         Value::Object(map) => {
@@ -159,11 +161,11 @@ fn append_flag(
                     continue;
                 }
                 let rendered = render_scalar(v);
-                out.push(format!("--{name}"));
+                out.push(token.to_owned());
                 out.push(format!("{k}={rendered}"));
             }
         }
-        _ => append_scalar_flag(out, name, value, tool_name),
+        _ => append_scalar_flag(out, name, token, value, tool_name),
     }
 }
 
@@ -174,7 +176,13 @@ fn append_flag(
 /// generic scalar path would emit is rejected as an unexpected argument. A
 /// non-integer or negative value is dropped with a warning; brontes does
 /// not guess a count.
-fn append_count_flag(out: &mut Vec<String>, name: &str, value: &Value, tool_name: &str) {
+fn append_count_flag(
+    out: &mut Vec<String>,
+    name: &str,
+    token: &str,
+    value: &Value,
+    tool_name: &str,
+) {
     let Some(times) = value.as_u64() else {
         tracing::warn!(
             target: "brontes::exec",
@@ -186,22 +194,28 @@ fn append_count_flag(out: &mut Vec<String>, name: &str, value: &Value, tool_name
     };
     // A count of zero is the absent state, exactly like `false` on a boolean.
     for _ in 0..times {
-        out.push(format!("--{name}"));
+        out.push(token.to_owned());
     }
 }
 
 /// Push the argv tokens for a single scalar flag value. Booleans take the
 /// `--flag` / no-arg form; all other scalars take `--flag VALUE`.
-fn append_scalar_flag(out: &mut Vec<String>, name: &str, value: &Value, tool_name: &str) {
+fn append_scalar_flag(
+    out: &mut Vec<String>,
+    name: &str,
+    token: &str,
+    value: &Value,
+    tool_name: &str,
+) {
     match value {
-        Value::Bool(true) => out.push(format!("--{name}")),
+        Value::Bool(true) => out.push(token.to_owned()),
         Value::Bool(false) | Value::Null => {}
         Value::String(s) => {
-            out.push(format!("--{name}"));
+            out.push(token.to_owned());
             out.push(s.clone());
         }
         Value::Number(n) => {
-            out.push(format!("--{name}"));
+            out.push(token.to_owned());
             out.push(n.to_string());
         }
         Value::Array(_) | Value::Object(_) => {
@@ -412,7 +426,7 @@ pub fn append_flag_for_test(
     render: FlagRender,
     tool_name: &str,
 ) {
-    append_flag(out, name, value, render, tool_name);
+    append_flag(out, name, &format!("--{name}"), value, render, tool_name);
 }
 
 /// Test-only proxy for [`read_capped`]. Exposed via
@@ -485,7 +499,14 @@ mod tests {
 
     /// Flag specs for a single flag under one render mode.
     fn specs(name: &str, render: FlagRender) -> BTreeMap<String, FlagSpec> {
-        std::iter::once((name.to_string(), FlagSpec { render })).collect()
+        std::iter::once((
+            name.to_string(),
+            FlagSpec {
+                render,
+                token: format!("--{name}"),
+            },
+        ))
+        .collect()
     }
 
     #[test]
