@@ -4,6 +4,12 @@ All notable changes to this project are documented here. Format adapted from [Ke
 
 ## [Unreleased]
 
+## [0.7.5] - 2026-12-23
+
+### Bug Fixes
+
+* a9e504729038 multi-word flags work over MCP, keyed by the name --help shows (state-dir, where the clap id is state_dir) ([@tj-smith47](https://github.com/tj-smith47))
+
 ## [0.7.4] - 2026-12-20
 
 ### Bug Fixes
@@ -176,7 +182,8 @@ Initial release. brontes transforms `clap` CLIs into [MCP](https://modelcontextp
 
 - MSRV is 1.94.
 
-[Unreleased]: https://github.com/tj-smith47/brontes/compare/v0.7.4...HEAD
+[Unreleased]: https://github.com/tj-smith47/brontes/compare/v0.7.5...HEAD
+[0.7.5]: https://github.com/tj-smith47/brontes/compare/v0.7.4...v0.7.5
 [0.7.4]: https://github.com/tj-smith47/brontes/compare/v0.7.2...v0.7.4
 [0.7.3]: https://github.com/tj-smith47/brontes/compare/v0.7.2...v0.7.3
 [0.7.2]: https://github.com/tj-smith47/brontes/compare/v0.7.1...v0.7.2
